@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAuth Test Client - Fixed PKCE Flow</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .config-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #E3F2FD;
+        }
+
+        .input-group input,
+        .input-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 14px;
+        }
+
+        .input-group input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        button {
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            margin: 8px;
+            transition: all 0.3s ease;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .secondary-button {
+            background: rgba(255, 255, 255, 0.2);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .log-section {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .log {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            max-height: 400px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            line-height: 1.4;
+        }
+
+        .response-display {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .info-box {
+            background: rgba(102, 255, 170, 0.1);
+            border: 1px solid rgba(102, 255, 170, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .warning-box {
+            background: rgba(255, 193, 7, 0.2);
+            border: 1px solid rgba(255, 193, 7, 0.4);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .error-box {
+            background: rgba(255, 67, 67, 0.2);
+            border: 1px solid rgba(255, 67, 67, 0.4);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .success-box {
+            background: rgba(76, 175, 80, 0.2);
+            border: 1px solid rgba(76, 175, 80, 0.4);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        @media (max-width: 768px) {
+            .config-section, .two-column {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="card header">
+            <h1>OAuth Test Client</h1>
+            <p>Complete OAuth2 Authorization Code + PKCE Flow Testing</p>
+            <div class="info-box">
+                <h4 style="color: #66ffaa; margin-bottom: 10px;">Fixed PKCE Implementation</h4>
+                <p style="color: #88ffff; margin: 0; font-size: 0.9rem;">
+                    This version properly handles PKCE code verifier storage and exchange to prevent "Code verifier required" errors.
+                </p>
+            </div>
+        </div>
+
+        <!-- Configuration -->
+        <div class="card">
+            <h2>OAuth Configuration</h2>
+            <div class="config-section">
+                <div class="input-group">
+                    <label for="authServerUrl">Authorization Server</label>
+                    <input type="text" id="authServerUrl" value="http://localhost:8000" placeholder="http://localhost:8000">
+                </div>
+                <div class="input-group">
+                    <label for="clientId">Client ID</label>
+                    <input type="text" id="clientId" value="5fa601a20c69ab01" placeholder="Enter client ID">
+                </div>
+                <div class="input-group">
+                    <label for="redirectUri">Redirect URI</label>
+                    <input type="text" id="redirectUri" placeholder="Will auto-fill with callback.html">
+                </div>
+                <div class="input-group">
+                    <label for="scopes">Scopes</label>
+                    <input type="text" id="scopes" value="openid profile email" placeholder="openid profile email">
+                </div>
+            </div>
+        </div>
+
+        <!-- OAuth Flow Testing -->
+        <div class="card">
+            <h2>OAuth Flow Testing</h2>
+            
+            <div style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+                <button onclick="testBackendConnection()" class="secondary-button">
+                    1. Test Backend
+                </button>
+                <button onclick="generatePKCEAndStart()" id="startButton">
+                    2. Start OAuth Flow
+                </button>
+                <button onclick="manualTokenExchange()" id="tokenButton" disabled>
+                    3. Exchange Token
+                </button>
+                <button onclick="testUserInfo()" id="userinfoButton" disabled>
+                    4. Test UserInfo
+                </button>
+                <button onclick="clearAll()" class="secondary-button">
+                    Clear All
+                </button>
+            </div>
+
+            <div id="statusDisplay"></div>
+
+            <div class="two-column">
+                <div>
+                    <h3>PKCE Parameters</h3>
+                    <div class="response-display" id="pkceDisplay">
+                        <em>Click "Start OAuth Flow" to generate PKCE parameters</em>
+                    </div>
+                </div>
+                <div>
+                    <h3>Current Session</h3>
+                    <div class="response-display" id="sessionDisplay">
+                        <em>No active session</em>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Token Exchange Section -->
+        <div class="card">
+            <h2>Token Exchange Results</h2>
+            <div class="response-display" id="tokenDisplay">
+                <em>Complete OAuth flow to see token exchange results</em>
+            </div>
+        </div>
+
+        <!-- Activity Log -->
+        <div class="log-section">
+            <h3>Activity Log</h3>
+            <button onclick="clearLog()" class="secondary-button">Clear Log</button>
+            <div class="log" id="activityLog"></div>
+        </div>
+    </div>
+
+    <script>
+        // Global OAuth session state
+        let oauthSession = {
+            codeVerifier: null,
+            codeChallenge: null,
+            state: null,
+            authCode: null,
+            tokens: null
+        };
+
+        // Configuration
+        const OAUTH_CONFIG = {
+            get authServerUrl() { return document.getElementById('authServerUrl').value; },
+            get clientId() { return document.getElementById('clientId').value; },
+            get redirectUri() { return document.getElementById('redirectUri').value; },
+            get scopes() { return document.getElementById('scopes').value; }
+        };
+
+        // Utility functions
+        function log(message, type = 'info') {
+            const logElement = document.getElementById('activityLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const prefix = type === 'error' ? '[ERROR]' : type === 'warn' ? '[WARN]' : type === 'success' ? '[SUCCESS]' : '[INFO]';
+            
+            logElement.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+            
+            console.log(`[OAuth] ${message}`);
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusElement = document.getElementById('statusDisplay');
+            const className = type === 'error' ? 'error-box' : type === 'success' ? 'success-box' : type === 'warning' ? 'warning-box' : 'info-box';
+            
+            statusElement.innerHTML = `<div class="${className}"><strong>${message}</strong></div>`;
+        }
+
+        function updateSessionDisplay() {
+            const sessionElement = document.getElementById('sessionDisplay');
+            
+            sessionElement.innerHTML = `
+                <strong>State:</strong> ${oauthSession.state ? oauthSession.state.substring(0, 20) + '...' : 'None'}<br/>
+                <strong>Code Verifier:</strong> ${oauthSession.codeVerifier ? oauthSession.codeVerifier.substring(0, 15) + '...' : 'None'}<br/>
+                <strong>Code Challenge:</strong> ${oauthSession.codeChallenge ? oauthSession.codeChallenge.substring(0, 15) + '...' : 'None'}<br/>
+                <strong>Auth Code:</strong> ${oauthSession.authCode ? oauthSession.authCode.substring(0, 15) + '...' : 'None'}<br/>
+                <strong>Access Token:</strong> ${oauthSession.tokens?.access_token ? 'Present' : 'None'}
+            `;
+        }
+
+        function clearLog() {
+            document.getElementById('activityLog').textContent = '';
+        }
+
+        function clearAll() {
+            oauthSession = {
+                codeVerifier: null,
+                codeChallenge: null,
+                state: null,
+                authCode: null,
+                tokens: null
+            };
+            
+            // Clear both localStorage and sessionStorage to be safe
+            localStorage.removeItem('oauth_code_verifier');
+            localStorage.removeItem('oauth_state');
+            sessionStorage.removeItem('oauth_code_verifier');
+            sessionStorage.removeItem('oauth_state');
+            
+            document.getElementById('tokenButton').disabled = true;
+            document.getElementById('userinfoButton').disabled = true;
+            
+            updateSessionDisplay();
+            document.getElementById('pkceDisplay').innerHTML = '<em>Click "Start OAuth Flow" to generate PKCE parameters</em>';
+            document.getElementById('tokenDisplay').innerHTML = '<em>Complete OAuth flow to see token exchange results</em>';
+            
+            log('All session data cleared', 'success');
+            showStatus('Session cleared successfully', 'success');
+        }
+
+        // PKCE generation functions
+        function generateRandomString(length = 128) {
+            const charset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+            const randomValues = new Uint8Array(length);
+            crypto.getRandomValues(randomValues);
+            return Array.from(randomValues, byte => charset[byte % charset.length]).join('');
+        }
+
+        async function sha256(plain) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(plain);
+            const hash = await crypto.subtle.digest('SHA-256', data);
+            return btoa(String.fromCharCode(...new Uint8Array(hash)))
+                .replace(/\+/g, '-')
+                .replace(/\//g, '_')
+                .replace(/=/g, '');
+        }
+
+        // OAuth flow functions
+        async function testBackendConnection() {
+            try {
+                log('Testing backend connection...', 'info');
+                const url = `${OAUTH_CONFIG.authServerUrl}/oauth/client/${OAUTH_CONFIG.clientId}`;
+                
+                const response = await fetch(url);
+                log(`GET ${url} -> ${response.status}`, 'info');
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log(`Backend connection successful. Client: ${data.name}`, 'success');
+                    showStatus(`Backend Connected - Client: ${data.name}`, 'success');
+                } else {
+                    const errorText = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+                
+            } catch (error) {
+                log(`Backend connection failed: ${error.message}`, 'error');
+                showStatus(`Backend Connection Failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function generatePKCEAndStart() {
+            try {
+                log('=== Starting OAuth Flow ===', 'info');
+                
+                // Validate configuration
+                if (!OAUTH_CONFIG.authServerUrl || !OAUTH_CONFIG.clientId) {
+                    throw new Error('Please fill in Authorization Server URL and Client ID');
+                }
+                
+                // Set redirect URI if not set
+                if (!OAUTH_CONFIG.redirectUri) {
+                    const redirectUri = `${window.location.origin}${window.location.pathname}`.replace(/\/$/, '') + '/callback.html';
+                    document.getElementById('redirectUri').value = redirectUri;
+                }
+                
+                // Generate PKCE parameters
+                oauthSession.codeVerifier = generateRandomString(128);
+                oauthSession.codeChallenge = await sha256(oauthSession.codeVerifier);
+                oauthSession.state = generateRandomString(32);
+                
+                // Store in BOTH localStorage and sessionStorage to ensure compatibility
+                localStorage.setItem('oauth_code_verifier', oauthSession.codeVerifier);
+                localStorage.setItem('oauth_state', oauthSession.state);
+                sessionStorage.setItem('oauth_code_verifier', oauthSession.codeVerifier);
+                sessionStorage.setItem('oauth_state', oauthSession.state);
+                
+                // Display PKCE parameters
+                document.getElementById('pkceDisplay').innerHTML = `
+                    <strong>Code Verifier (${oauthSession.codeVerifier.length} chars):</strong><br/>
+                    ${oauthSession.codeVerifier.substring(0, 50)}...<br/><br/>
+                    <strong>Code Challenge (S256):</strong><br/>
+                    ${oauthSession.codeChallenge}<br/><br/>
+                    <strong>State:</strong> ${oauthSession.state.substring(0, 20)}...
+                `;
+                
+                updateSessionDisplay();
+                
+                // Build authorization URL
+                const params = new URLSearchParams({
+                    client_id: OAUTH_CONFIG.clientId,
+                    redirect_uri: OAUTH_CONFIG.redirectUri,
+                    scope: OAUTH_CONFIG.scopes,
+                    response_type: 'code',
+                    state: oauthSession.state,
+                    code_challenge: oauthSession.codeChallenge,
+                    code_challenge_method: 'S256'
+                });
+                
+                const authUrl = `${OAUTH_CONFIG.authServerUrl}/oauth/authorize?${params.toString()}`;
+                
+                log('Generated PKCE parameters:', 'success');
+                log(`  Code Verifier Length: ${oauthSession.codeVerifier.length}`, 'info');
+                log(`  Code Challenge: ${oauthSession.codeChallenge}`, 'info');
+                log(`  State: ${oauthSession.state}`, 'info');
+                log(`Authorization URL: ${authUrl}`, 'info');
+                
+                showStatus('Opening authorization window...', 'info');
+                
+                // Open OAuth flow in popup
+                const popup = window.open(authUrl, 'oauth_popup', 'width=600,height=700,scrollbars=yes,resizable=yes');
+                
+                if (!popup) {
+                    throw new Error('Popup blocked. Please allow popups and try again.');
+                }
+                
+                // Monitor popup
+                const checkClosed = setInterval(() => {
+                    if (popup.closed) {
+                        clearInterval(checkClosed);
+                        log('OAuth popup closed', 'info');
+                        
+                        // Check if we received an authorization code
+                        setTimeout(() => {
+                            if (oauthSession.authCode) {
+                                document.getElementById('tokenButton').disabled = false;
+                                showStatus('Authorization code received! Ready for token exchange.', 'success');
+                            } else {
+                                showStatus('OAuth flow completed but no code received', 'warning');
+                            }
+                        }, 1000);
+                    }
+                }, 1000);
+                
+            } catch (error) {
+                log(`OAuth flow start failed: ${error.message}`, 'error');
+                showStatus(`OAuth Flow Failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function manualTokenExchange() {
+            try {
+                log('=== Manual Token Exchange ===', 'info');
+                
+                // Check if we have an auth code
+                if (!oauthSession.authCode) {
+                    // Try to get it from URL parameters
+                    const urlParams = new URLSearchParams(window.location.search);
+                    oauthSession.authCode = urlParams.get('code');
+                    
+                    if (!oauthSession.authCode) {
+                        throw new Error('No authorization code available. Complete OAuth flow first.');
+                    }
+                }
+                
+                // Ensure we have code verifier
+                if (!oauthSession.codeVerifier) {
+                    oauthSession.codeVerifier = localStorage.getItem('oauth_code_verifier') || sessionStorage.getItem('oauth_code_verifier');
+                    
+                    if (!oauthSession.codeVerifier) {
+                        throw new Error('No PKCE code verifier found. Please restart the OAuth flow.');
+                    }
+                }
+                
+                log(`Using authorization code: ${oauthSession.authCode.substring(0, 20)}...`, 'info');
+                log(`Using code verifier: ${oauthSession.codeVerifier.substring(0, 20)}... (${oauthSession.codeVerifier.length} chars)`, 'info');
+                
+                // Prepare token request
+                const tokenData = new URLSearchParams({
+                    grant_type: 'authorization_code',
+                    code: oauthSession.authCode,
+                    redirect_uri: OAUTH_CONFIG.redirectUri,
+                    client_id: OAUTH_CONFIG.clientId,
+                    code_verifier: oauthSession.codeVerifier
+                });
+                
+                const tokenUrl = `${OAUTH_CONFIG.authServerUrl}/oauth/token`;
+                
+                log(`POST ${tokenUrl}`, 'info');
+                log(`Request body: ${tokenData.toString()}`, 'info');
+                
+                const response = await fetch(tokenUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json'
+                    },
+                    body: tokenData
+                });
+                
+                log(`Token response: ${response.status} ${response.statusText}`, 'info');
+                
+                const responseText = await response.text();
+                log(`Response body: ${responseText}`, 'info');
+                
+                if (!response.ok) {
+                    throw new Error(`Token exchange failed: HTTP ${response.status} - ${responseText}`);
+                }
+                
+                oauthSession.tokens = JSON.parse(responseText);
+                
+                // Display token information
+                document.getElementById('tokenDisplay').innerHTML = `
+                    <div class="success-box">
+                        <strong>Token Exchange Successful!</strong><br/><br/>
+                        <strong>Access Token:</strong> ${oauthSession.tokens.access_token.substring(0, 40)}...<br/>
+                        <strong>Token Type:</strong> ${oauthSession.tokens.token_type}<br/>
+                        <strong>Expires In:</strong> ${oauthSession.tokens.expires_in} seconds<br/>
+                        <strong>Scope:</strong> ${oauthSession.tokens.scope}<br/>
+                        ${oauthSession.tokens.refresh_token ? `<strong>Refresh Token:</strong> ${oauthSession.tokens.refresh_token.substring(0, 30)}...<br/>` : ''}
+                        ${oauthSession.tokens.id_token ? `<strong>ID Token:</strong> ${oauthSession.tokens.id_token.substring(0, 30)}...<br/>` : ''}
+                    </div>
+                `;
+                
+                document.getElementById('userinfoButton').disabled = false;
+                updateSessionDisplay();
+                
+                log('Token exchange successful!', 'success');
+                showStatus('Token exchange completed successfully!', 'success');
+                
+            } catch (error) {
+                log(`Token exchange failed: ${error.message}`, 'error');
+                showStatus(`Token Exchange Failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function testUserInfo() {
+            try {
+                log('=== Testing UserInfo Endpoint ===', 'info');
+                
+                if (!oauthSession.tokens?.access_token) {
+                    throw new Error('No access token available. Complete token exchange first.');
+                }
+                
+                const userinfoUrl = `${OAUTH_CONFIG.authServerUrl}/oauth/userinfo`;
+                
+                log(`GET ${userinfoUrl}`, 'info');
+                log(`Authorization: Bearer ${oauthSession.tokens.access_token.substring(0, 20)}...`, 'info');
+                
+                const response = await fetch(userinfoUrl, {
+                    headers: {
+                        'Authorization': `Bearer ${oauthSession.tokens.access_token}`,
+                        'Accept': 'application/json'
+                    }
+                });
+                
+                log(`UserInfo response: ${response.status} ${response.statusText}`, 'info');
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`UserInfo request failed: HTTP ${response.status} - ${errorText}`);
+                }
+                
+                const userInfo = await response.json();
+                log(`UserInfo: ${JSON.stringify(userInfo, null, 2)}`, 'success');
+                
+                // Add UserInfo to token display
+                const tokenElement = document.getElementById('tokenDisplay');
+                tokenElement.innerHTML += `
+                    <div class="info-box" style="margin-top: 15px;">
+                        <strong>User Information:</strong><br/><br/>
+                        <strong>Subject (sub):</strong> ${userInfo.sub}<br/>
+                        ${userInfo.name ? `<strong>Name:</strong> ${userInfo.name}<br/>` : ''}
+                        ${userInfo.email ? `<strong>Email:</strong> ${userInfo.email}<br/>` : ''}
+                        ${userInfo.given_name ? `<strong>Given Name:</strong> ${userInfo.given_name}<br/>` : ''}
+                        ${userInfo.family_name ? `<strong>Family Name:</strong> ${userInfo.family_name}<br/>` : ''}
+                        ${userInfo.picture ? `<strong>Picture:</strong> <img src="${userInfo.picture}" alt="Avatar" style="width: 32px; height: 32px; border-radius: 50%; vertical-align: middle; margin-left: 10px;"><br/>` : ''}
+                    </div>
+                `;
+                
+                showStatus('UserInfo retrieved successfully!', 'success');
+                
+            } catch (error) {
+                log(`UserInfo test failed: ${error.message}`, 'error');
+                showStatus(`UserInfo Test Failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Handle OAuth callback
+        function handleOAuthCallback() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const code = urlParams.get('code');
+            const state = urlParams.get('state');
+            const error = urlParams.get('error');
+            
+            if (error) {
+                log(`OAuth error: ${error} - ${urlParams.get('error_description') || 'No description'}`, 'error');
+                showStatus(`OAuth Error: ${error}`, 'error');
+                return;
+            }
+            
+            if (code) {
+                log('OAuth callback received with authorization code', 'success');
+                log(`Code: ${code.substring(0, 20)}...`, 'info');
+                log(`State: ${state}`, 'info');
+                
+                // Validate state parameter
+                const storedState = localStorage.getItem('oauth_state') || sessionStorage.getItem('oauth_state');
+                if (storedState && state !== storedState) {
+                    log('State parameter mismatch - possible CSRF attack', 'error');
+                    showStatus('State parameter mismatch - security error', 'error');
+                    return;
+                }
+                
+                oauthSession.authCode = code;
+                oauthSession.state = state;
+                
+                // Load code verifier from storage
+                oauthSession.codeVerifier = localStorage.getItem('oauth_code_verifier') || sessionStorage.getItem('oauth_code_verifier');
+                
+                if (!oauthSession.codeVerifier) {
+                    log('Warning: No PKCE code verifier found in storage', 'warn');
+                }
+                
+                updateSessionDisplay();
+                document.getElementById('tokenButton').disabled = false;
+                
+                showStatus('Authorization code received! Click "Exchange Token" to continue.', 'success');
+                
+                // Clean URL
+                if (history.replaceState) {
+                    history.replaceState({}, document.title, window.location.pathname);
+                }
+            }
+        }
+
+        // Initialize on page load
+        window.addEventListener('load', () => {
+            // Set default redirect URI
+            const defaultRedirectUri = `${window.location.origin}${window.location.pathname}`.replace(/\/$/, '') + '/callback.html';
+            if (!document.getElementById('redirectUri').value) {
+                document.getElementById('redirectUri').value = defaultRedirectUri;
+            }
+            
+            log('OAuth Test Client initialized', 'info');
+            updateSessionDisplay();
+            handleOAuthCallback();
+        });
+
+        // Listen for messages from OAuth popup
+        window.addEventListener('message', (event) => {
+            if (event.data && event.data.type === 'oauth_result') {
+                log('Received OAuth result from popup', 'info');
+                
+                if (event.data.code) {
+                    oauthSession.authCode = event.data.code;
+                    oauthSession.state = event.data.state;
+                    updateSessionDisplay();
+                    document.getElementById('tokenButton').disabled = false;
+                    showStatus('Authorization code received from popup!', 'success');
+                } else if (event.data.error) {
+                    log(`OAuth error from popup: ${event.data.error}`, 'error');
+                    showStatus(`OAuth Error: ${event.data.error}`, 'error');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

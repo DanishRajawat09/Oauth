@@ -1,0 +1,151 @@
+/* AccountDetails.css - Updated with aqua theme */
+
+.app-layout {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background-color: #000000;
+}
+
+.main-content {
+    flex: 1;
+    padding: 2rem 1rem;
+    background-color: #000000;
+}
+
+.account-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+.account-loading {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 50vh;
+    color: #00ffff;
+    font-size: 1.2rem;
+}
+
+.account-card {
+    background: linear-gradient(135deg, #001122, #002233);
+    border: 2px solid #00ffff;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 8px 32px rgba(0, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+}
+
+.account-card h1 {
+    color: #00ffff;
+    text-align: center;
+    margin-bottom: 2rem;
+    font-size: 2rem;
+    font-weight: 600;
+    text-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 0;
+    border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+    transition: all 0.3s ease;
+}
+
+.detail-row:last-child {
+    border-bottom: none;
+}
+
+.detail-row:hover {
+    background-color: rgba(0, 255, 255, 0.05);
+    padding-left: 1rem;
+    padding-right: 1rem;
+    border-radius: 8px;
+}
+
+.label {
+    font-weight: 600;
+    color: #00ffff;
+    font-size: 1rem;
+}
+
+.detail-row span:last-child {
+    color: #88ffff;
+    font-weight: 500;
+}
+
+.verified {
+    color: #00ff88 !important;
+    font-weight: 600;
+}
+
+.unverified {
+    color: #ffaa00 !important;
+    font-weight: 600;
+}
+
+.admin {
+    color: #ff6600 !important;
+    font-weight: 600;
+}
+
+.user {
+    color: #00ccff !important;
+    font-weight: 600;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .account-container {
+        padding: 1rem;
+    }
+    
+    .account-card {
+        padding: 1.5rem;
+        border-radius: 8px;
+    }
+    
+    .account-card h1 {
+        font-size: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+    
+    .detail-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+        padding: 0.75rem 0;
+    }
+    
+    .detail-row:hover {
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+    
+    .label {
+        font-size: 0.9rem;
+    }
+    
+    .detail-row span:last-child {
+        font-size: 0.95rem;
+        padding-left: 1rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .main-content {
+        padding: 1rem 0.5rem;
+    }
+    
+    .account-card {
+        padding: 1rem;
+        margin: 0 0.5rem;
+    }
+    
+    .account-card h1 {
+        font-size: 1.25rem;
+    }
+}

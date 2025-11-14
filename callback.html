@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAuth Callback Handler - PKCE Fixed</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1.6;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(15px);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+            max-width: 800px;
+            width: 95%;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #fff;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .status {
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-weight: 500;
+        }
+
+        .success {
+            background: rgba(76, 175, 80, 0.2);
+            border: 2px solid #4caf50;
+            color: #e8f5e8;
+        }
+
+        .error {
+            background: rgba(244, 67, 54, 0.2);
+            border: 2px solid #f44336;
+            color: #ffebee;
+        }
+
+        .warning {
+            background: rgba(255, 193, 7, 0.2);
+            border: 2px solid #ffc107;
+            color: #fff8e1;
+        }
+
+        .info {
+            background: rgba(33, 150, 243, 0.2);
+            border: 2px solid #2196f3;
+            color: #e3f2fd;
+        }
+
+        .data-section {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 12px;
+            margin: 15px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .token-section {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 12px;
+            margin: 15px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .log {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        button {
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            margin: 10px 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        code {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        h1,
+        h2,
+        h3 {
+            margin-bottom: 15px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        p {
+            margin-bottom: 10px;
+        }
+
+        strong {
+            font-weight: 600;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            vertical-align: middle;
+            margin-left: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .buttons {
+            text-align: center;
+            margin-top: 25px;
+        }
+
+        .debug-section {
+            background: rgba(255, 255, 0, 0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border: 1px solid rgba(255, 255, 0, 0.3);
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div id="loading" class="loading">
+            <div class="spinner"></div>
+            <h2>Processing OAuth Callback</h2>
+            <p>Processing authorization response...</p>
+        </div>
+
+        <div id="content" style="display: none;">
+            <h1>OAuth Callback Handler</h1>
+            <div id="status"></div>
+
+            <div id="debugInfo" class="debug-section" style="display: none;"></div>
+            <div id="authCodeInfo" style="display: none;"></div>
+            <div id="tokenExchange" style="display: none;"></div>
+            <div id="log" class="log"></div>
+
+            <div class="buttons">
+                <button onclick="exchangeToken()" id="exchangeButton" style="display: none;">Exchange for Access
+                    Token</button>
+                <button onclick="testUserInfo()" id="userinfoButton" style="display: none;">Test UserInfo</button>
+                <button onclick="goHome()">Go to Home</button>
+                <button onclick="window.close()">Close Window</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // OAuth configuration
+        const OAUTH_CONFIG = {
+            tokenEndpoint: 'http://localhost:8000/oauth/token',
+            userinfoEndpoint: 'http://localhost:8000/oauth/userinfo',
+            clientId: '5fa601a20c69ab01'
+        };
+
+        let currentTokens = null;
+        let debugMode = true; // Set to false to hide debug info
+
+        function log(message, type = 'info') {
+            const logElement = document.getElementById('log');
+            const timestamp = new Date().toLocaleTimeString();
+
+            const prefix = type === 'error'
+                ? '[ERROR]'
+                : type === 'warn'
+                    ? '[WARN]'
+                    : type === 'success'
+                        ? '[SUCCESS]'
+                        : '[INFO]';
+
+            logElement.textContent += `[${timestamp}] ${prefix} ${message}\n`;
+            logElement.scrollTop = logElement.scrollHeight;
+        }
+
+
+        function showStatus(message, type = 'info') {
+            const statusElement = document.getElementById('status');
+            statusElement.className = `status ${type}`;
+            statusElement.innerHTML = `<h3>${message}</h3>`;
+        }
+
+        function showDebugInfo(title, data) {
+            if (!debugMode) return;
+
+            const debugElement = document.getElementById('debugInfo');
+            debugElement.style.display = 'block';
+            debugElement.innerHTML = `
+                <h4>🔍 Debug: ${title}</h4>
+                <pre>${JSON.stringify(data, null, 2)}</pre>
+            `;
+        }
+
+        function goHome() {
+            window.location.href = '/';
+        }
+
+        // Enhanced storage retrieval with multiple fallback locations
+        function getFromAllStorageLocations(key) {
+            const locations = [
+                () => sessionStorage.getItem(key),
+                () => localStorage.getItem(key),
+                () => sessionStorage.getItem('oauth_' + key),
+                () => localStorage.getItem('oauth_' + key),
+                // Common alternative key names
+                () => key === 'code_verifier' ? localStorage.getItem('codeVerifier') : null,
+                () => key === 'code_verifier' ? sessionStorage.getItem('codeVerifier') : null,
+                () => key === 'state' ? localStorage.getItem('oauthState') : null,
+                () => key === 'state' ? sessionStorage.getItem('oauthState') : null
+            ];
+
+            for (const getFromLocation of locations) {
+                try {
+                    const value = getFromLocation();
+                    if (value) {
+                        log(`Found ${key} in storage location`, 'success');
+                        return value;
+                    }
+                } catch (e) {
+                    // Continue to next location
+                }
+            }
+
+            return null;
+        }
+
+        function displayAuthCodeInfo(params) {
+            const authCodeElement = document.getElementById('authCodeInfo');
+            authCodeElement.style.display = 'block';
+
+            // Try to get stored PKCE parameters
+            const storedCodeVerifier = getFromAllStorageLocations('code_verifier');
+            const storedState = getFromAllStorageLocations('state');
+
+            authCodeElement.innerHTML = `
+                <div class="data-section">
+                    <h3>Authorization Response</h3>
+                    <p><strong>Authorization Code:</strong> <code>${params.code ? params.code.substring(0, 20) + '...' : 'N/A'}</code></p>
+                    <p><strong>Client ID:</strong> ${params.client_id || OAUTH_CONFIG.clientId}</p>
+                    <p><strong>Scope:</strong> ${params.scope || 'N/A'}</p>
+                    <p><strong>State:</strong> ${params.state || 'N/A'}</p>
+                    <p><strong>Flow Type:</strong> Authorization Code with PKCE</p>
+                    <hr style="margin: 15px 0; border: 1px solid rgba(255,255,255,0.2);">
+                    <p><strong>Stored Code Verifier:</strong> ${storedCodeVerifier ? storedCodeVerifier.substring(0, 20) + '... (length: ' + storedCodeVerifier.length + ')' : '❌ NOT FOUND'}</p>
+                    <p><strong>Stored State:</strong> ${storedState ? storedState.substring(0, 20) + '...' : '❌ NOT FOUND'}</p>
+                </div>
+            `;
+
+            if (params.code && (params.client_id || OAUTH_CONFIG.clientId)) {
+                document.getElementById('exchangeButton').style.display = 'inline-block';
+            }
+
+            // Show debug information about storage
+            showDebugInfo('Storage Analysis', {
+                urlParams: params,
+                storedCodeVerifier: storedCodeVerifier ? storedCodeVerifier.substring(0, 30) + '...' : null,
+                storedState: storedState ? storedState.substring(0, 20) + '...' : null,
+                codeVerifierLength: storedCodeVerifier ? storedCodeVerifier.length : 0,
+                allStorageKeys: {
+                    localStorage: Object.keys(localStorage),
+                    sessionStorage: Object.keys(sessionStorage)
+                }
+            });
+        }
+
+        function displayTokenInfo(tokens) {
+            const tokenElement = document.getElementById('tokenExchange');
+            tokenElement.style.display = 'block';
+
+            currentTokens = tokens;
+
+            tokenElement.innerHTML = `
+                <div class="token-section">
+                    <h3>Token Exchange Result</h3>
+                    <p><strong>Access Token:</strong> <code>${tokens.access_token.substring(0, 30)}...</code></p>
+                    <p><strong>Token Type:</strong> ${tokens.token_type}</p>
+                    <p><strong>Expires In:</strong> ${tokens.expires_in} seconds</p>
+                    <p><strong>Scope:</strong> ${tokens.scope || 'N/A'}</p>
+                    ${tokens.refresh_token ? `<p><strong>Refresh Token:</strong> <code>${tokens.refresh_token.substring(0, 20)}...</code></p>` : ''}
+                    ${tokens.id_token ? `<p><strong>ID Token:</strong> <code>${tokens.id_token.substring(0, 30)}...</code></p>` : ''}
+                </div>
+            `;
+
+            document.getElementById('userinfoButton').style.display = 'inline-block';
+        }
+
+        async function exchangeToken() {
+            try {
+                log('=== Starting Token Exchange ===');
+
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+
+                if (!code) {
+                    throw new Error('No authorization code available for exchange');
+                }
+
+                // Enhanced code verifier retrieval with comprehensive search
+                let codeVerifier = getFromAllStorageLocations('code_verifier');
+
+                if (!codeVerifier) {
+                    log('❌ PKCE code verifier not found in any storage location!', 'error');
+                    log('Available storage keys:', 'warn');
+                    log(`  localStorage: ${Object.keys(localStorage).join(', ')}`, 'warn');
+                    log(`  sessionStorage: ${Object.keys(sessionStorage).join(', ')}`, 'warn');
+
+                    // Last resort: check if parent window has the verifier
+                    if (window.opener && window.opener.oauthSession) {
+                        codeVerifier = window.opener.oauthSession.codeVerifier;
+                        log('🔄 Found code verifier in parent window', 'success');
+                    }
+                }
+
+                if (!codeVerifier) {
+                    throw new Error('PKCE code verifier not found. This may happen if:\n\n' +
+                        '1. The OAuth flow was not initiated from this domain\n' +
+                        '2. Browser storage was cleared\n' +
+                        '3. Storage mechanism mismatch\n\n' +
+                        'Please restart the OAuth flow from the test client.');
+                }
+
+                log(`✅ Using code verifier: ${codeVerifier.substring(0, 20)}... (length: ${codeVerifier.length})`, 'success');
+
+                const redirectUri = window.location.origin + window.location.pathname;
+
+                const tokenRequestBody = new URLSearchParams({
+                    grant_type: 'authorization_code',
+                    code: code,
+                    redirect_uri: redirectUri,
+                    client_id: OAUTH_CONFIG.clientId,
+                    code_verifier: codeVerifier
+                });
+
+                log('Making token exchange request to: ' + OAUTH_CONFIG.tokenEndpoint);
+                log('Request body: ' + tokenRequestBody.toString());
+
+                const tokenResponse = await fetch(OAUTH_CONFIG.tokenEndpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'Accept': 'application/json'
+                    },
+                    body: tokenRequestBody
+                });
+
+                log(`Token response status: ${tokenResponse.status} ${tokenResponse.statusText}`);
+
+                const responseText = await tokenResponse.text();
+                log(`Raw response: ${responseText}`);
+
+                if (!tokenResponse.ok) {
+                    let errorMessage;
+                    try {
+                        const errorData = JSON.parse(responseText);
+                        errorMessage = `${errorData.error}: ${errorData.error_description || 'No description'}`;
+                    } catch (e) {
+                        errorMessage = `HTTP ${tokenResponse.status}: ${responseText || 'Unknown error'}`;
+                    }
+
+                    throw new Error(errorMessage);
+                }
+
+                const tokens = JSON.parse(responseText);
+                log('✅ Token exchange successful!');
+                log(`Received tokens: access_token=${tokens.access_token ? 'present' : 'missing'}, scope=${tokens.scope}`);
+
+                // Store tokens securely
+                if (tokens.access_token) {
+                    sessionStorage.setItem('oauth_access_token', tokens.access_token);
+                    log('Access token stored securely');
+                }
+                if (tokens.refresh_token) {
+                    sessionStorage.setItem('oauth_refresh_token', tokens.refresh_token);
+                    log('Refresh token stored securely');
+                }
+
+                displayTokenInfo(tokens);
+
+                // Clean up temporary storage from all possible locations
+                const keysToClean = ['code_verifier', 'state', 'oauth_code_verifier', 'oauth_state', 'codeVerifier', 'oauthState'];
+                keysToClean.forEach(key => {
+                    sessionStorage.removeItem(key);
+                    localStorage.removeItem(key);
+                });
+
+                log('🧹 Cleaned up temporary OAuth state from all storage locations');
+
+                showStatus('✅ Token Exchange Completed Successfully!', 'success');
+                document.getElementById('exchangeButton').style.display = 'none';
+
+                // Notify parent window if it exists
+                if (window.opener) {
+                    window.opener.postMessage({
+                        type: 'oauth_success',
+                        tokens: tokens
+                    }, '*');
+                }
+
+            } catch (error) {
+                log(`❌ Token exchange error: ${error.message}`, 'error');
+                showStatus(`❌ Token Exchange Failed: ${error.message}`, 'error');
+
+                // Notify parent window of error
+                if (window.opener) {
+                    window.opener.postMessage({
+                        type: 'oauth_error',
+                        error: error.message
+                    }, '*');
+                }
+            }
+        }
+
+        async function testUserInfo() {
+            try {
+                log('=== Testing UserInfo Endpoint ===');
+
+                if (!currentTokens || !currentTokens.access_token) {
+                    throw new Error('No access token available. Please exchange authorization code first.');
+                }
+
+                log('Making UserInfo request...');
+
+                const userResponse = await fetch(OAUTH_CONFIG.userinfoEndpoint, {
+                    headers: {
+                        'Authorization': `Bearer ${currentTokens.access_token}`,
+                        'Accept': 'application/json'
+                    }
+                });
+
+                log(`UserInfo response status: ${userResponse.status} ${userResponse.statusText}`);
+
+                if (!userResponse.ok) {
+                    const errorText = await userResponse.text();
+                    log(`UserInfo request failed: ${errorText}`, 'error');
+                    throw new Error(`UserInfo request failed: ${userResponse.status} ${userResponse.statusText}`);
+                }
+
+                const user = await userResponse.json();
+                log(`✅ User info received successfully`);
+                log(`User data: ${JSON.stringify(user, null, 2)}`);
+
+                const userInfoElement = document.createElement('div');
+                userInfoElement.className = 'data-section';
+                userInfoElement.innerHTML = `
+                    <h3>User Information</h3>
+                    <p><strong>User ID (sub):</strong> ${user.sub || 'N/A'}</p>
+                    <p><strong>Name:</strong> ${user.name || 'N/A'}</p>
+                    <p><strong>Email:</strong> ${user.email || 'N/A'}</p>
+                    <p><strong>Given Name:</strong> ${user.given_name || 'N/A'}</p>
+                    <p><strong>Family Name:</strong> ${user.family_name || 'N/A'}</p>
+                    ${user.picture ? `<p><strong>Picture:</strong> <img src="${user.picture}" alt="Profile" class="user-avatar"></p>` : ''}
+                    ${user.email_verified !== undefined ? `<p><strong>Email Verified:</strong> ${user.email_verified ? 'Yes' : 'No'}</p>` : ''}
+                `;
+
+                document.getElementById('tokenExchange').appendChild(userInfoElement);
+
+                showStatus('✅ UserInfo Request Completed Successfully!', 'success');
+                document.getElementById('userinfoButton').style.display = 'none';
+
+            } catch (error) {
+                log(`❌ UserInfo error: ${error.message}`, 'error');
+                showStatus(`❌ UserInfo Request Failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function handleCallback() {
+            try {
+                log('=== OAuth Callback Handler Started ===');
+
+                const urlParams = new URLSearchParams(window.location.search);
+                const code = urlParams.get('code');
+                const state = urlParams.get('state');
+                const scope = urlParams.get('scope');
+                const clientId = urlParams.get('client_id');
+                const error = urlParams.get('error');
+                const errorDescription = urlParams.get('error_description');
+
+                log(`URL Parameters received:`);
+                log(`  - code: ${code ? code.substring(0, 15) + '...' : 'null'}`);
+                log(`  - state: ${state || 'null'}`);
+                log(`  - scope: ${scope || 'null'}`);
+                log(`  - client_id: ${clientId || 'null'}`);
+                log(`  - error: ${error || 'null'}`);
+
+                if (error) {
+                    log(`❌ OAuth error received: ${error} - ${errorDescription}`, 'error');
+                    throw new Error(`OAuth Error: ${error} - ${errorDescription || 'No description provided'}`);
+                }
+
+                if (!code) {
+                    throw new Error('Authorization code not found in callback URL');
+                }
+
+                // State validation
+                const storedState = getFromAllStorageLocations('state');
+                log(`State validation: received="${state}", stored="${storedState}"`);
+
+                if (storedState && state !== storedState) {
+                    log('❌ State parameter mismatch detected!', 'error');
+                    throw new Error('State parameter mismatch - possible CSRF attack');
+                }
+
+                if (storedState && state === storedState) {
+                    log('✅ State parameter validation successful');
+                }
+
+                displayAuthCodeInfo({
+                    code: code,
+                    state: state,
+                    scope: scope || 'openid profile email',
+                    client_id: clientId || OAUTH_CONFIG.clientId
+                });
+
+                showStatus('✅ Authorization Code Received Successfully', 'success');
+                log('=== Authorization code received and validated ===');
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('content').style.display = 'block';
+
+            } catch (error) {
+                log(`❌ Callback handler error: ${error.message}`, 'error');
+                console.error('Callback error:', error);
+
+                showStatus(`❌ OAuth Callback Failed: ${error.message}`, 'error');
+
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('content').style.display = 'block';
+            }
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', () => {
+            setTimeout(handleCallback, 500);
+        });
+
+        window.addEventListener('unhandledrejection', (event) => {
+            log(`❌ Unhandled promise rejection: ${event.reason}`, 'error');
+            console.error('Unhandled promise rejection:', event.reason);
+        });
+    </script>
+</body>
+
+</html>
